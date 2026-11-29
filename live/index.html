@@ -331,6 +331,7 @@ function transmit(sender, pid, hopsLeft, hopCount, tNow, attempt = 0){
     // implicit acknowledgement heard by the bracelet
     if (pkt.via === "bracelet" && !pkt.braceletOk && hopCount > 0 && dist(sender, pkt.origin) <= BRACELET_PX){
       pkt.braceletOk = true; addLog("ok", t("braceletGreen"), "#2e9e4f");
+      if (pkt.live) liveStatus(pkt, 2);              // the Wokwi bracelet turns its LED green
     }
   }
   S.ripples.push({x:sender.x, y:sender.y, r:R, t0:tNow, t1:tNow + AIR, color: isBracelet ? "#e8912d" : (pkt.kind === "alarm" ? "#e8912d" : "#2f6db5")});
@@ -438,6 +439,18 @@ function walkTo(person, box, stopPx, onArrive){
   schedule(S.time + dur, () => onArrive(arrival));
 }
 
+// the bracelet transmits by radio from where the person stands (no Wi-Fi, no walk)
+function braceletSend(pos, kind, opts={}){
+  const pkt = newPacket(kind, "bracelet", {x:pos.x, y:pos.y}, "", opts);
+  const near = nearestBox(pos, BRACELET_PX);
+  pkt.firstBox = near ? near.label : "—";
+  if (!near && opts.single) toast(t("noBoxBracelet"));
+  transmit({x:pos.x, y:pos.y}, pkt.pid, S.hop, 0, S.time);
+  // first box that actually hears it becomes "firstBox"
+  schedule(S.time + AIR + 0.01, () => { for (const n of nodes){ if (pkt.parent.get(n.id) === "origin"){ pkt.firstBox = n.label; break; } } });
+  return pkt;
+}
+
 // send an SOS from a house with a given plan
 function sosFromHouse(h, via, opts={}){
   const people = opts.people ?? (1 + Math.floor(Math.random() * 4));
@@ -449,16 +462,7 @@ function sosFromHouse(h, via, opts={}){
     walkTo(h, far, WIFI_PX * 0.8, a => startFromBox(far, "help", "phone", a, {people, single:opts.single}));
     return true;
   }
-  if (via === "bracelet"){
-    const pkt = newPacket("help", "bracelet", {x:h.x, y:h.y}, "", {single:opts.single});
-    const near = nearestBox(h, BRACELET_PX);
-    pkt.firstBox = near ? near.label : "—";
-    if (!near && opts.single) toast(t("noBoxBracelet"));
-    transmit({x:h.x, y:h.y}, pkt.pid, S.hop, 0, S.time);
-    // first box that actually hears it becomes "firstBox"
-    schedule(S.time + AIR + 0.01, () => { for (const n of nodes){ if (pkt.parent.get(n.id) === "origin"){ pkt.firstBox = n.label; break; } } });
-    return true;
-  }
+  if (via === "bracelet"){ braceletSend(h, "help", {single:opts.single}); return true; }
   // button on the box: walk to it
   const box = nearestBox(h); if (!box){ if (opts.single) toast(t("noBox")); return false; }
   walkTo(h, box, 0, a => startFromBox(box, "help", "button", a, {people, single:opts.single}));
@@ -567,7 +571,16 @@ function handleLive(m, local){
   S.liveCount++;
   addLog("live", t("liveIn", {box:box.label}), "#2f6db5");
   toast(t("liveToast", {box:box.label}));
-  startFromBox(box, type, "phone", {x:box.x + 22, y:box.y - 18}, {people, live:{mid:String(m.mid).slice(0, 12), local:!!local}, jury:true, extra});
+  const live = {mid:String(m.mid).slice(0, 12), local:!!local};
+  if (m.source === "bracelet"){
+    // Wokwi bracelet: it radios from a street ~120 m from its box (bracelet range 200 m)
+    const ang = Math.atan2(450 - box.y, 330 - box.x) || 2.4;
+    let pos = {x:box.x + Math.cos(ang) * 60, y:box.y + Math.sin(ang) * 60};
+    pos.x = Math.max(12, Math.min(W - 12, pos.x)); pos.y = Math.max(12, Math.min(H - 12, pos.y));
+    braceletSend(pos, type, {live, jury:true, extra: "Wokwi"});
+    return;
+  }
+  startFromBox(box, type, "phone", {x:box.x + 22, y:box.y - 18}, {people, live, jury:true, extra});
 }
 const liveState = {up:0, total:0};
 function setLiveBadge(up, total){
@@ -729,13 +742,13 @@ function draw(){
   }
   // jury phones
   for (const p of S.packets.values()){
-    if (!p.jury || S.time - p.t0 > 8) continue;
+    if (!p.jury || p.via === "bracelet" || S.time - p.t0 > 8) continue;
     c.fillStyle = "#1f2933"; roundRect(c, p.origin.x - 6, p.origin.y - 10, 12, 20, 3); c.fill();
     c.fillStyle = p.delivered ? "#2e9e4f" : "#d64545"; c.fillRect(p.origin.x - 4, p.origin.y - 7, 8, 13);
   }
   // bracelet origins
   for (const p of S.packets.values()){
-    if (p.via !== "bracelet" || S.time - p.t0 > 6) continue;
+    if (p.via !== "bracelet" || S.time - p.t0 > (p.jury ? 10 : 6)) continue;
     c.fillStyle = p.braceletOk ? "#2e9e4f" : "#e8912d"; c.strokeStyle = "#1f2933"; c.lineWidth = 1.2;
     c.beginPath(); c.arc(p.origin.x, p.origin.y, 6, 0, 7); c.fill(); c.stroke();
   }

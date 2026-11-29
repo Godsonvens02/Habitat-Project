@@ -43,6 +43,10 @@ Avec **GitHub Desktop** :
 4. Vérifier : le message part de B13 sur la carte, arrive au POSTE en rouge, et le téléphone affiche « Arrivé en … sauts ».
 5. Refaire l'essai avec 2 ou 3 téléphones en même temps.
 
+## Bonus : le bracelet Wokwi branché sur le simulateur
+
+Le bracelet simulé sur Wokwi envoie lui aussi son SOS au simulateur, par le même relais. Mode d'emploi : `Prototype/Bracelet Wokwi (C2)/README.md`, section « Démo en direct ». En résumé : simulateur ouvert (badge vert), Wokwi lancé (`[live]` à l'écran), interrupteur sur ON, appui court. LED verte quand un boîtier a relayé, puis « At post » à l'arrivée.
+
 ## Le jour J
 
 - Ouvrir le simulateur en ligne, vérifier le badge vert, cliquer **Réinitialiser**.
