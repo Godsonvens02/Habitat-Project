@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOS Mesh — simulateur du réseau (Habitat Project, Groupe 4)</title>
+<style>
+  :root{
+    --blue:#2f6db5; --blue-l:#e3eefb; --ink:#1f2933; --muted:#5f6b76; --line:#d6dde4;
+    --bg:#f4f6f8; --panel:#ffffff; --red:#d64545; --green:#2e9e4f; --orange:#e8912d; --water:#8cc0ea;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:18px;margin:0;font-weight:700}
+  header .sub{color:var(--muted);font-size:13px}
+  header .spacer{flex:1}
+  button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 11px;color:var(--ink)}
+  button:hover{border-color:var(--blue)}
+  button.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+  button.danger{border-color:#f0c4c4;color:var(--red)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;border-radius:0;padding:7px 10px}
+  .seg button.on{background:var(--blue);color:#fff}
+  main{display:flex;height:calc(100% - 55px)}
+  #stageWrap{flex:1;position:relative;min-width:0;padding:12px}
+  #stage{width:100%;height:100%;display:block;background:#eef2f5;border-radius:12px;border:1px solid var(--line)}
+  #toast{position:absolute;left:50%;top:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:80%;text-align:center}
+  #toast.show{opacity:.94}
+  aside{width:360px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px}
+  aside h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 8px}
+  aside h2:first-child{margin-top:4px}
+  .row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+  .row label{font-size:13px;min-width:120px}
+  .row input[type=range]{flex:1}
+  .val{font-variant-numeric:tabular-nums;font-size:13px;min-width:58px;text-align:right;color:var(--blue);font-weight:600}
+  .hint{font-size:12px;color:var(--muted);margin:2px 0 6px}
+  .tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .tools button{text-align:left;font-size:13px}
+  .tools button.on{background:var(--blue-l);border-color:var(--blue);color:var(--blue);font-weight:600}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .stat{border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+  .stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:var(--muted)}
+  .stat.warn b{color:var(--red)}
+  #log{list-style:none;margin:0;padding:0;font-size:13px;max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+  #log li{padding:6px 9px;border-bottom:1px solid #eef1f4;display:flex;gap:8px}
+  #log li:last-child{border-bottom:0}
+  #log .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none}
+  #log .t{color:var(--muted);font-variant-numeric:tabular-nums;flex:none;width:52px}
+  .scen{display:grid;grid-template-columns:1fr;gap:6px}
+  .scen button{text-align:left;font-size:13px}
+  .note{font-size:11.5px;color:var(--muted);margin-top:14px;line-height:1.4}
+  label.chk{font-size:13px;display:flex;gap:6px;align-items:center;min-width:0}
+  .live{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .live i{width:9px;height:9px;border-radius:50%;background:#9aa3ab;display:inline-block}
+  .live.on{color:var(--green);border-color:#bfe3cb}.live.on i{background:var(--green)}
+  .live.wait i{background:var(--orange)}
+  .ov{position:fixed;inset:0;background:rgba(20,25,30,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+  .ov[hidden]{display:none}
+  .ovbox{background:#fff;border-radius:16px;padding:20px 22px;max-width:92vw;max-height:94vh;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .ovbox h3{margin:0 0 6px;font-size:20px}
+  .ovbox .sub{color:var(--muted);font-size:14px;margin:0 0 12px}
+  #qrBoxes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  #qrBoxes button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+  #qrImg svg{width:min(56vh,420px);height:auto;display:block;margin:0 auto}
+  #qrUrl{font-size:13px;color:var(--muted);word-break:break-all;text-align:center;margin-top:8px}
+  #qrWarn{color:var(--red);font-size:13px;margin-top:6px}
+  #phoneFrame{width:380px;height:min(740px,80vh);border:10px solid #1f2933;border-radius:28px;display:block;background:#fff}
+  .ovhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+</style>
+<script src="lib/mqtt.min.js"></script>
+<script src="lib/qrcode.js"></script>
+<script src="link.js"></script>
+</head>
+<body>
+<header>
+  <h1 data-i18n="title">SOS Mesh — réseau de boîtiers sans internet</h1>
+  <span class="sub" data-i18n="subtitle">Habitat Project · Groupe 4 · simulateur pour le jury</span>
+  <span class="spacer"></span>
+  <span class="live" id="liveBadge"><i></i><span id="liveText">…</span></span>
+  <button id="btnQR" class="primary" data-i18n="qr">QR code jury</button>
+  <button id="btnPhone" data-i18n="phonePc">Téléphone sur le PC</button>
+  <div class="seg" id="lang"><button data-l="fr" class="on">FR</button><button data-l="en">EN</button></div>
+  <button id="btnFull" data-i18n="fullscreen">Plein écran</button>
+</header>
+<main>
+  <div id="stageWrap">
+    <canvas id="stage"></canvas>
+    <div id="toast"></div>
+  </div>
+  <aside>
+    <h2 data-i18n="hScen">Scénarios de démonstration</h2>
+    <div class="scen">
+      <button id="sc1" class="primary" data-i18n="sc1">1 · Un SOS depuis la zone inondée</button>
+      <button id="sc2" data-i18n="sc2">2 · Un boîtier tombe en panne</button>
+      <button id="sc3" data-i18n="sc3">3 · Inondation : 30 personnes appellent</button>
+      <button id="scReset" class="danger" data-i18n="reset">Réinitialiser</button>
+    </div>
+
+    <h2 data-i18n="hClick">Clic sur la carte</h2>
+    <div class="tools" id="tools">
+      <button data-m="sos" class="on" data-i18n="mSos">Envoyer un SOS (maison)</button>
+      <button data-m="fail" data-i18n="mFail">Panne / réparer un boîtier</button>
+      <button data-m="add" data-i18n="mAdd">Ajouter un boîtier</button>
+      <button data-m="del" data-i18n="mDel">Retirer un boîtier</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label data-i18n="lSrc">Le SOS part de…</label>
+      <div class="seg" id="src">
+        <button data-s="phone" class="on" data-i18n="sPhone">Téléphone</button>
+        <button data-s="bracelet" data-i18n="sBracelet">Bracelet</button>
+        <button data-s="button" data-i18n="sButton">Bouton boîtier</button>
+      </div>
+    </div>
+
+    <h2 data-i18n="hParams">Réglages</h2>
+    <div class="row"><label data-i18n="lRange">Portée LoRa entre boîtiers</label><input id="range" type="range" min="150" max="1000" step="10" value="600"><span class="val" id="vRange"></span></div>
+    <div class="row"><label data-i18n="lHop">Limite de sauts</label><input id="hop" type="range" min="1" max="7" step="1" value="4"><span class="val" id="vHop"></span></div>
+    <div class="hint" data-i18n="hintHop">Meshtastic : 3 par défaut, 7 au maximum. Notre réglage : 4.</div>
+    <div class="row"><label data-i18n="lWater">Niveau de l'eau</label><input id="water" type="range" min="0" max="100" step="1" value="25"><span class="val" id="vWater"></span></div>
+    <div class="row"><label data-i18n="lSpeed">Vitesse</label><input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><span class="val" id="vSpeed"></span></div>
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="cLinks" checked> <span data-i18n="cLinks">Liens radio</span></label>
+      <label class="chk"><input type="checkbox" id="cRange"> <span data-i18n="cRange">Cercles de portée</span></label>
+    </div>
+
+    <h2 data-i18n="hStats">Résultats</h2>
+    <div class="stats">
+      <div class="stat"><b id="stSent">0</b><span data-i18n="stSent">SOS envoyés</span></div>
+      <div class="stat"><b id="stRate">–</b><span data-i18n="stRate">arrivés au poste</span></div>
+      <div class="stat"><b id="stHops">–</b><span data-i18n="stHops">sauts en moyenne</span></div>
+      <div class="stat"><b id="stDelay">–</b><span data-i18n="stDelay">délai moyen</span></div>
+      <div class="stat" id="stAirBox"><b id="stAir">0 %</b><span data-i18n="stAir">temps radio max d'un boîtier (limite UE 10 %)</span></div>
+      <div class="stat"><b id="stPlans">–</b><span data-i18n="stPlans">téléphone / bracelet / bouton</span></div>
+    </div>
+
+    <h2 data-i18n="hLog">Écran du poste de secours (Couvent)</h2>
+    <ul id="log"></ul>
+
+    <p class="note" data-i18n="note">Visualisation pédagogique : modèle simplifié du relais par inondation contrôlée de Meshtastic (chaque boîtier répète un message nouveau une fois, la limite de sauts diminue à chaque relais, un boîtier qui entend déjà un relais annule le sien). Ce n'est pas un calcul radio : les portées et délais sont indicatifs. Échelle : 1 carreau de rue ≈ 460 m.</p>
+  </aside>
+</main>
+
+<div class="ov" id="ovQR" hidden><div class="ovbox">
+  <div class="ovhead"><h3 data-i18n="qrTitle">Scannez pour envoyer un SOS</h3><button id="qrClose" data-i18n="close">Fermer</button></div>
+  <p class="sub" data-i18n="qrSub">Choisissez le boîtier le plus proche de « chez vous » :</p>
+  <div id="qrBoxes"></div><div id="qrImg"></div><div id="qrUrl"></div><div id="qrWarn"></div>
+</div></div>
+<div class="ov" id="ovPhone" hidden><div class="ovbox">
+  <div class="ovhead"><h3 data-i18n="phonePc">Téléphone sur le PC</h3>
+    <span><select id="phoneBox"></select> <button id="phoneClose" data-i18n="close">Fermer</button></span></div>
+  <iframe id="phoneFrame" title="SOS-WiFi"></iframe>
+</div></div>
+<script>
+(() => {
+"use strict";
+// ---------------------------------------------------------------- i18n
+const I18N = {
+  fr: {
+    title:"SOS Mesh — réseau de boîtiers sans internet", subtitle:"Habitat Project · Groupe 4 · simulateur pour le jury",
+    fullscreen:"Plein écran", hScen:"Scénarios de démonstration",
+    sc1:"1 · Un SOS depuis la zone inondée", sc2:"2 · Un boîtier tombe en panne", sc3:"3 · Inondation : 30 personnes appellent", reset:"Réinitialiser",
+    hClick:"Clic sur la carte", mSos:"Envoyer un SOS (maison)", mFail:"Panne / réparer un boîtier", mAdd:"Ajouter un boîtier", mDel:"Retirer un boîtier",
+    lSrc:"Le SOS part de…", sPhone:"Téléphone", sBracelet:"Bracelet", sButton:"Bouton boîtier",
+    hParams:"Réglages", lRange:"Portée LoRa entre boîtiers", lHop:"Limite de sauts", hintHop:"Meshtastic : 3 par défaut, 7 au maximum. Notre réglage : 4.",
+    lWater:"Niveau de l'eau", lSpeed:"Vitesse", cLinks:"Liens radio", cRange:"Cercles de portée",
+    hStats:"Résultats", stSent:"SOS envoyés", stRate:"arrivés au poste", stHops:"sauts en moyenne", stDelay:"délai moyen",
+    stAir:"temps radio max d'un boîtier (limite UE 10 %)", stPlans:"téléphone / bracelet / bouton",
+    hLog:"Écran du poste de secours (Couvent)",
+    note:"Visualisation pédagogique : modèle simplifié du relais par inondation contrôlée de Meshtastic (chaque boîtier répète un message nouveau une fois, la limite de sauts diminue à chaque relais, un boîtier qui entend déjà un relais annule le sien). Ce n'est pas un calcul radio : les portées et délais sont indicatifs. Échelle : 1 carreau de rue ≈ 460 m.",
+    couvent:"Couvent des Clarisses", post:"POSTE", flood:"zone inondable", canal:"canal",
+    legBox:"boîtier", legDead:"en panne", legAlarm:"alarme eau", legPath:"chemin du SOS",
+    help:"AIDE", alarm:"ALARME EAU", ok:"OK",
+    viaPhone:"téléphone", viaBracelet:"bracelet", viaButton:"bouton du boîtier", viaSensor:"capteur",
+    people:"{n} pers.",
+    delivered:"{what} · {via} · via {box} · {hops} sauts · {d} s",
+    failed:"Non reçu : {what} ({via}) parti de {box}",
+    noBoxPhone:"Aucun SOS-WiFi ici : la personne marche vers le boîtier le plus proche",
+    noBoxBracelet:"Aucun boîtier à portée du bracelet",
+    noBox:"Aucun boîtier en état de marche",
+    braceletGreen:"Bracelet : LED verte, un boîtier a relayé le SOS",
+    phoneDelivered:"Téléphone : « Délivré, l'aide arrive »",
+    toastDelivered:"SOS arrivé au poste en {hops} sauts ({d} s)",
+    toastFailed:"SOS perdu : trop loin ou limite de sauts trop basse",
+    toastFail:"{box} est en panne : les messages passent par un autre chemin",
+    toastFix:"{box} réparé",
+    toastFlood:"Inondation : 30 personnes demandent de l'aide",
+    toastClickHouse:"Cliquez sur une maison pour envoyer un SOS",
+    walk:"marche vers {box}",
+    sc2a:"{box} tombe en panne, on renvoie un SOS",
+    sensorLog:"Alarme niveau d'eau au boîtier {box}",
+    air:"{v} %", sec:"{v} s", m:"{v} m",
+    qr:"QR code jury", phonePc:"Téléphone sur le PC", close:"Fermer", qrTitle:"Scannez pour envoyer un SOS",
+    qrSub:"Choisissez le boîtier le plus proche de « chez vous » :", qrFile:"Ce QR code ne marchera qu'une fois le site en ligne (GitHub Pages). En local, utilisez « Téléphone sur le PC ».",
+    liveOn:"En direct · {u}/{t} relais", liveWait:"Connexion au relais…", liveOff:"Hors ligne (mode PC seulement)",
+    liveIn:"Message du jury reçu au boîtier {box}", liveToast:"SOS du jury : départ du boîtier {box}", jury:"jury"
+  },
+  en: {
+    title:"SOS Mesh — a network of boxes with no internet", subtitle:"Habitat Project · Group 4 · simulator for the jury",
+    fullscreen:"Full screen", hScen:"Demo scenarios",
+    sc1:"1 · One SOS from the flood zone", sc2:"2 · A box breaks down", sc3:"3 · Flood: 30 people call for help", reset:"Reset",
+    hClick:"Click on the map", mSos:"Send an SOS (house)", mFail:"Break / repair a box", mAdd:"Add a box", mDel:"Remove a box",
+    lSrc:"The SOS comes from…", sPhone:"Phone", sBracelet:"Bracelet", sButton:"Box button",
+    hParams:"Settings", lRange:"LoRa range between boxes", lHop:"Hop limit", hintHop:"Meshtastic: 3 by default, 7 at most. Our setting: 4.",
+    lWater:"Water level", lSpeed:"Speed", cLinks:"Radio links", cRange:"Range circles",
+    hStats:"Results", stSent:"SOS sent", stRate:"reached the post", stHops:"hops on average", stDelay:"average delay",
+    stAir:"busiest box airtime (EU limit 10 %)", stPlans:"phone / bracelet / button",
+    hLog:"Rescue post screen (Couvent)",
+    note:"Teaching visualisation: a simplified model of Meshtastic's managed flooding (each box repeats a new message once, the hop limit drops at each relay, a box that already hears a relay cancels its own). It is not a radio calculation: ranges and delays are indicative. Scale: one street block ≈ 460 m.",
+    couvent:"Couvent des Clarisses", post:"POST", flood:"flood zone", canal:"canal",
+    legBox:"box", legDead:"broken", legAlarm:"water alarm", legPath:"SOS path",
+    help:"HELP", alarm:"WATER ALARM", ok:"OK",
+    viaPhone:"phone", viaBracelet:"bracelet", viaButton:"box button", viaSensor:"sensor",
+    people:"{n} people",
+    delivered:"{what} · {via} · via {box} · {hops} hops · {d} s",
+    failed:"Not received: {what} ({via}) from {box}",
+    noBoxPhone:"No SOS-WiFi here: the person walks to the nearest box",
+    noBoxBracelet:"No box within bracelet range",
+    noBox:"No working box",
+    braceletGreen:"Bracelet: LED green, a box relayed the SOS",
+    phoneDelivered:"Phone: \"Delivered, help is coming\"",
+    toastDelivered:"SOS reached the post in {hops} hops ({d} s)",
+    toastFailed:"SOS lost: too far or hop limit too low",
+    toastFail:"{box} is down: messages take another path",
+    toastFix:"{box} repaired",
+    toastFlood:"Flood: 30 people ask for help",
+    toastClickHouse:"Click a house to send an SOS",
+    walk:"walking to {box}",
+    sc2a:"{box} breaks down, another SOS is sent",
+    sensorLog:"Water level alarm at box {box}",
+    air:"{v} %", sec:"{v} s", m:"{v} m",
+    qr:"Jury QR code", phonePc:"Phone on the PC", close:"Close", qrTitle:"Scan to send an SOS",
+    qrSub:"Pick the box nearest to \"your home\":", qrFile:"This QR code only works once the site is online (GitHub Pages). Locally, use \"Phone on the PC\".",
+    liveOn:"Live · {u}/{t} relays", liveWait:"Connecting to the relay…", liveOff:"Offline (PC mode only)",
+    liveIn:"Jury message received at box {box}", liveToast:"Jury SOS: leaving from box {box}", jury:"jury"
+  }
+};
+let lang = "fr";
+const t = (k, v={}) => (I18N[lang][k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("#lang button").forEach(b => b.classList.toggle("on", b.dataset.l === lang));
+  updateLabels(); renderLog();
+  try { setLiveBadge(liveState.up, liveState.total); } catch(e){}
+}
+
+// ---------------------------------------------------------------- world
+const W = 1000, H = 620, M_PER_PX = 2;                     // 1 px = 2 m  → map ≈ 2 km × 1.24 km
+const AIR = 0.2;                                            // s, airtime of one LoRa packet (indicative)
+const WIFI_PX = 40, BRACELET_PX = 100;                      // 80 m Wi-Fi, 200 m bracelet
+const STREETS_X = [150, 380, 610, 840], STREETS_Y = [120, 300, 470];
+const CANAL = [[0,600],[200,566],[420,590],[650,612],[1000,602]];
+const COUVENT = {x:858, y:134, w:128, h:152};
+const POST_POS = {x:922, y:196};
+
+let rng = mulberry(7);
+function mulberry(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t1 = Math.imul(a ^ a >>> 15, 1 | a); t1 = t1 + Math.imul(t1 ^ t1 >>> 7, 61 | t1) ^ t1; return ((t1 ^ t1 >>> 14) >>> 0) / 4294967296; }; }
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function distToSeg(p, a, b){
+  const dx = b[0]-a[0], dy = b[1]-a[1], l2 = dx*dx + dy*dy;
+  let u = ((p.x-a[0])*dx + (p.y-a[1])*dy) / l2; u = Math.max(0, Math.min(1, u));
+  return Math.hypot(p.x - (a[0]+u*dx), p.y - (a[1]+u*dy));
+}
+const distToCanal = p => { let m = Infinity; for (let i=0;i<CANAL.length-1;i++) m = Math.min(m, distToSeg(p, CANAL[i], CANAL[i+1])); return m; };
+
+// houses
+const houses = [];
+(function buildHouses(){
+  const xs = [0, ...STREETS_X, W], ys = [0, ...STREETS_Y, H];
+  for (let i=0;i<xs.length-1;i++) for (let j=0;j<ys.length-1;j++){
+    const x0 = xs[i] + 16, x1 = xs[i+1] - 16, y0 = ys[j] + 16, y1 = ys[j+1] - 16;
+    for (let y=y0; y+16<=y1; y+=28) for (let x=x0; x+24<=x1; x+=34){
+      const h = {x:x+12, y:y+8, w:24, h:16};
+      if (h.x > COUVENT.x - 18 && h.y > COUVENT.y - 14 && h.y < COUVENT.y + COUVENT.h + 10 && h.x < COUVENT.x + COUVENT.w + 18) continue;
+      if (distToCanal(h) < 14) continue;
+      houses.push(h);
+    }
+  }
+})();
+
+const DEFAULT_BOXES = [
+  [150,470],[380,470],[610,470],[840,470],
+  [150,300],[380,300],[610,300],[840,300],
+  [150,120],[380,120],[610,120],[764,176],[265,560]
+];
+let nodes = [];
+let nextBoxNum = 1;
+function resetNodes(){
+  nodes = DEFAULT_BOXES.map(([x,y]) => mkNode(x,y));
+  nodes.push({id:"post", label:t("post"), x:POST_POS.x, y:POST_POS.y, post:true, dead:false, seen:new Set(), pending:new Map(), txUntil:0, rxUntil:0, txLog:[], alarm:false});
+}
+function mkNode(x, y){
+  const n = nextBoxNum++;
+  return {id:"B"+n, label:"B"+n, x, y, post:false, dead:false, seen:new Set(), pending:new Map(), txUntil:0, rxUntil:0, txLog:[], alarm:false, alarmSent:false};
+}
+
+// ---------------------------------------------------------------- state
+const S = {
+  mode:"sos", src:"phone", rangeM:600, hop:4, water:25, speed:1, links:true, circles:false,
+  time:0, events:[], ripples:[], highlights:[], walkers:[], flashes:[],
+  packets:new Map(), pid:1, log:[], sent:0, delivered:0, hopsSum:0, delaySum:0,
+  plans:{phone:0, bracelet:0, button:0}
+};
+const rangePx = () => S.rangeM / M_PER_PX;
+const floodPx = () => 8 + S.water * 2.6;
+const isFlooded = p => distToCanal(p) < floodPx();
+const alive = () => nodes.filter(n => !n.dead);
+const nodeById = id => nodes.find(n => n.id === id);
+
+function schedule(time, fn){ const ev = {time, fn, cancelled:false}; S.events.push(ev); return ev; }
+
+// probability that a packet sent over distance d (px) with range R (px) is received
+function pLink(d, R){ if (d > R) return 0; if (d < 0.7*R) return 0.97; return 0.97 - (d - 0.7*R) / (0.3*R) * 0.37; }
+
+// ---------------------------------------------------------------- radio model
+function transmit(sender, pid, hopsLeft, hopCount, tNow, attempt = 0){
+  const pkt = S.packets.get(pid); if (!pkt) return;
+  const isBracelet = !sender.id;                       // bracelet origin = plain position
+  const R = isBracelet ? BRACELET_PX : rangePx();
+  if (!isBracelet){
+    // listen before talk: wait if the channel is busy around this box
+    const busy = sender.rxUntil > tNow || nodes.some(m => m !== sender && !m.dead && m.txUntil > tNow && dist(m, sender) <= R);
+    if (busy && attempt < 25){
+      schedule(tNow + 0.15 + Math.random() * 0.5, () => { if (!sender.dead) transmit(sender, pid, hopsLeft, hopCount, S.time, attempt + 1); });
+      return;
+    }
+    sender.txUntil = tNow + AIR; sender.txLog.push([tNow, AIR]);
+    S.flashes.push({node:sender, until:tNow + AIR});
+    // implicit acknowledgement heard by the bracelet
+    if (pkt.via === "bracelet" && !pkt.braceletOk && hopCount > 0 && dist(sender, pkt.origin) <= BRACELET_PX){
+      pkt.braceletOk = true; addLog("ok", t("braceletGreen"), "#2e9e4f");
+    }
+  }
+  S.ripples.push({x:sender.x, y:sender.y, r:R, t0:tNow, t1:tNow + AIR, color: isBracelet ? "#e8912d" : (pkt.kind === "alarm" ? "#e8912d" : "#2f6db5")});
+  for (const n of nodes){
+    if (n === sender || n.dead) continue;
+    const d = dist(sender, n);
+    if (Math.random() > pLink(d, R)) continue;
+    if (n.txUntil > tNow) continue;                    // half duplex: busy transmitting
+    if (n.rxUntil > tNow) continue;                    // already receiving another packet: collision
+    n.rxUntil = tNow + AIR;
+    const from = isBracelet ? "origin" : sender.id;
+    schedule(tNow + AIR, () => receive(n, pid, from, hopsLeft, hopCount + 1, d, R));
+  }
+}
+
+function receive(n, pid, from, hopsLeft, hopCount, d, R){
+  if (n.dead) return;
+  const pkt = S.packets.get(pid); if (!pkt) return;
+  if (n.seen.has(pid)){
+    // somebody already relayed: cancel ours, except for "router" boxes next to the rescue post,
+    // which always repeat (Meshtastic ROUTER role) so the last hop is never lost
+    const post = nodes.find(x => x.post);
+    const isRouter = post && dist(n, post) <= rangePx();
+    const p = n.pending.get(pid);
+    if (p && !isRouter){ p.cancelled = true; n.pending.delete(pid); }
+    return;
+  }
+  n.seen.add(pid);
+  pkt.parent.set(n.id, from);
+  if (n.post){ deliver(pkt, hopCount); return; }
+  if (hopsLeft > 0){
+    const delay = 0.15 + (1 - Math.min(1, d / R)) * 0.7 + Math.random() * 0.25;   // farther boxes repeat sooner
+    const ev = schedule(S.time + delay, () => { n.pending.delete(pid); if (!n.dead) transmit(n, pid, hopsLeft - 1, hopCount, S.time); });
+    n.pending.set(pid, ev);
+  }
+}
+
+function deliver(pkt, hops){
+  if (pkt.delivered) return;
+  pkt.delivered = true;
+  const delay = S.time - pkt.t0;
+  if (pkt.kind === "help"){ S.delivered++; S.hopsSum += hops; S.delaySum += delay; }
+  // highlight path back from the post
+  const pts = [POST_POS]; let cur = "post", guard = 0;
+  while (guard++ < 20){
+    const p = pkt.parent.get(cur); if (!p) break;
+    if (p === "origin"){ pts.push(pkt.origin); break; }
+    const nn = nodeById(p); if (!nn) break; pts.push(nn); cur = p;
+  }
+  const col = pkt.kind === "alarm" ? "#e8912d" : (pkt.kind === "safe" ? "#2e9e4f" : (pkt.jury ? "#d64545" : "#2f6db5"));
+  S.highlights.push({pts, until:S.time + (pkt.jury ? 7 : 4), color: col});
+  let what = pkt.kind === "alarm" ? t("alarm") : pkt.kind === "safe" ? t("ok") : (pkt.people ? t("help") + " · " + t("people", {n:pkt.people}) : t("help"));
+  if (pkt.jury) what = t("jury").toUpperCase() + " · " + what + (pkt.extra ? " · " + pkt.extra : "");
+  addLog(pkt.kind, t("delivered", {what, via:viaLabel(pkt.via), box:pkt.firstBox, hops, d:delay.toFixed(1)}), pkt.kind === "safe" ? "#2e9e4f" : (pkt.kind === "alarm" ? "#e8912d" : "#d64545"));
+  if (pkt.live) liveStatus(pkt, 3, {hops, delay:delay.toFixed(1)});
+  if (pkt.jury) toast(t("toastDelivered", {hops, d:delay.toFixed(1)}));
+  if (pkt.via === "phone" && pkt.kind === "help") addLog("ok", t("phoneDelivered"), "#2e9e4f");
+  if (pkt.single) toast(t("toastDelivered", {hops, d:delay.toFixed(1)}));
+  updateStats();
+}
+
+function viaLabel(v){ return {phone:t("viaPhone"), bracelet:t("viaBracelet"), button:t("viaButton"), sensor:t("viaSensor")}[v]; }
+
+function newPacket(kind, via, origin, firstBox, opts={}){
+  const pid = S.pid++;
+  const pkt = {pid, kind, via, origin, firstBox, t0:S.time, delivered:false, parent:new Map(), people:opts.people || 0, single:!!opts.single, braceletOk:false,
+               live:opts.live || null, jury:!!opts.jury, extra:opts.extra || ""};
+  S.packets.set(pid, pkt);
+  if (kind === "help"){ S.sent++; S.plans[via === "sensor" ? "button" : via]++; }
+  // failure check after a timeout
+  schedule(S.time + 40, () => {
+    if (!pkt.delivered){
+      if (pkt.live) liveStatus(pkt, -1);
+      addLog("fail", t("failed", {what: kind === "alarm" ? t("alarm") : t("help"), via:viaLabel(via), box:pkt.firstBox || "—"}), "#8a8a8a");
+      if (pkt.single) toast(t("toastFailed"));
+      updateStats();
+    }
+  });
+  updateStats();
+  return pkt;
+}
+
+function startFromBox(box, kind, via, origin, opts){
+  if (box.dead) return null;
+  const pkt = newPacket(kind, via, origin, box.label, opts);
+  box.seen.add(pkt.pid); pkt.parent.set(box.id, "origin");
+  if (box.post){ deliver(pkt, 0); return pkt; }
+  transmit(box, pkt.pid, S.hop, 0, S.time);
+  if (pkt.live) schedule(S.time + AIR, () => liveStatus(pkt, 2));
+  return pkt;
+}
+
+function nearestBox(p, maxPx = Infinity){
+  let best = null, bd = Infinity;
+  for (const n of alive()){ if (n.post) continue; const d = dist(p, n); if (d < bd && d <= maxPx){ bd = d; best = n; } }
+  return best;
+}
+
+function walkTo(person, box, stopPx, onArrive){
+  const d = Math.max(0, dist(person, box) - stopPx);
+  const dur = Math.max(0.6, d / 70);                  // accelerated walk for the demo
+  S.walkers.push({from:{x:person.x, y:person.y}, to:box, stopPx, t0:S.time, t1:S.time + dur});
+  const total = dist(person, box) || 1, go = Math.max(0, total - stopPx) / total;
+  const arrival = {x: person.x + (box.x - person.x) * go, y: person.y + (box.y - person.y) * go};
+  schedule(S.time + dur, () => onArrive(arrival));
+}
+
+// send an SOS from a house with a given plan
+function sosFromHouse(h, via, opts={}){
+  const people = opts.people ?? (1 + Math.floor(Math.random() * 4));
+  if (via === "phone"){
+    const box = nearestBox(h, WIFI_PX);
+    if (box){ startFromBox(box, "help", "phone", {x:h.x, y:h.y}, {people, single:opts.single}); return true; }
+    const far = nearestBox(h); if (!far){ if (opts.single) toast(t("noBox")); return false; }
+    if (opts.single) toast(t("noBoxPhone"));
+    walkTo(h, far, WIFI_PX * 0.8, a => startFromBox(far, "help", "phone", a, {people, single:opts.single}));
+    return true;
+  }
+  if (via === "bracelet"){
+    const pkt = newPacket("help", "bracelet", {x:h.x, y:h.y}, "", {single:opts.single});
+    const near = nearestBox(h, BRACELET_PX);
+    pkt.firstBox = near ? near.label : "—";
+    if (!near && opts.single) toast(t("noBoxBracelet"));
+    transmit({x:h.x, y:h.y}, pkt.pid, S.hop, 0, S.time);
+    // first box that actually hears it becomes "firstBox"
+    schedule(S.time + AIR + 0.01, () => { for (const n of nodes){ if (pkt.parent.get(n.id) === "origin"){ pkt.firstBox = n.label; break; } } });
+    return true;
+  }
+  // button on the box: walk to it
+  const box = nearestBox(h); if (!box){ if (opts.single) toast(t("noBox")); return false; }
+  walkTo(h, box, 0, a => startFromBox(box, "help", "button", a, {people, single:opts.single}));
+  return true;
+}
+
+// water sensors on boxes
+function checkSensors(){
+  for (const n of nodes){
+    if (n.post) continue;
+    n.alarm = isFlooded(n);
+    if (n.alarm && !n.alarmSent && !n.dead){
+      n.alarmSent = true;
+      addLog("alarm", t("sensorLog", {box:n.label}), "#e8912d");
+      startFromBox(n, "alarm", "sensor", {x:n.x, y:n.y}, {});
+    }
+  }
+}
+
+// ---------------------------------------------------------------- log + stats
+function addLog(kind, text, color){ S.log.unshift({time:S.time, text, color}); if (S.log.length > 120) S.log.pop(); renderLog(); }
+function renderLog(){
+  const ul = document.getElementById("log");
+  ul.innerHTML = S.log.map(e => `<li><span class="dot" style="background:${e.color}"></span><span class="t">${e.time.toFixed(1)} s</span><span>${escapeHtml(e.text)}</span></li>`).join("");
+}
+function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function updateStats(){
+  $("stSent").textContent = S.sent;
+  $("stRate").textContent = S.sent ? Math.round(100 * S.delivered / S.sent) + " %" : "–";
+  $("stHops").textContent = S.delivered ? (S.hopsSum / S.delivered).toFixed(1) : "–";
+  $("stDelay").textContent = S.delivered ? (S.delaySum / S.delivered).toFixed(1) + " s" : "–";
+  $("stPlans").textContent = S.sent ? `${S.plans.phone} / ${S.plans.bracelet} / ${S.plans.button}` : "–";
+}
+function updateAir(){
+  // busiest box airtime over the last 60 s of simulated time
+  let worst = 0;
+  for (const n of nodes){
+    n.txLog = n.txLog.filter(([s]) => s > S.time - 60);
+    const air = n.txLog.reduce((a, [, d]) => a + d, 0);
+    const win = Math.min(60, Math.max(S.time, 1));
+    worst = Math.max(worst, air / win);
+  }
+  const v = Math.round(worst * 100);
+  $("stAir").textContent = v + " %";
+  $("stAirBox").classList.toggle("warn", v > 10);
+}
+const $ = id => document.getElementById(id);
+
+let toastTimer = null;
+function toast(msg){ const el = $("toast"); el.textContent = msg; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3200); }
+
+// ---------------------------------------------------------------- scenarios
+function resetAll(){
+  nextBoxNum = 1; resetNodes();
+  Object.assign(S, {time:0, events:[], ripples:[], highlights:[], walkers:[], flashes:[], packets:new Map(), pid:1, log:[], sent:0, delivered:0, hopsSum:0, delaySum:0, plans:{phone:0, bracelet:0, button:0}});
+  renderLog(); checkSensors(); updateStats(); updateAir();
+}
+function scenario1(){
+  // a vulnerable person in the flooded lower-left sends with the bracelet... phone first for clarity
+  if (S.water < 25){ S.water = 25; $("water").value = 25; updateLabels(); }
+  const h = houses.filter(isFlooded).sort((a, b) => dist(a, {x:330, y:520}) - dist(b, {x:330, y:520}))[0] || houses[0];
+  S.src = "phone"; syncSrc();
+  sosFromHouse(h, "phone", {single:true, people:3});
+}
+function scenario2(){
+  const b = nodes.find(n => n.label === "B6") || alive().find(n => !n.post);
+  if (b && !b.dead){ b.dead = true; b.pending.forEach(e => e.cancelled = true); b.pending.clear(); }
+  toast(t("toastFail", {box:b.label}));
+  addLog("fail", t("sc2a", {box:b.label}), "#8a8a8a");
+  const h = houses.filter(isFlooded).find(h => h.x < 300) || houses[0];
+  schedule(S.time + 1.2, () => sosFromHouse(h, "phone", {single:true, people:2}));
+}
+function scenario3(){
+  if (S.speed < 3){ $("speed").value = 3; updateLabels(); }
+  if (S.water < 55){ S.water = 55; $("water").value = 55; updateLabels(); checkSensors(); }
+  toast(t("toastFlood"));
+  const victims = houses.filter(isFlooded).sort(() => Math.random() - 0.5).slice(0, 30);
+  victims.forEach((h, i) => {
+    schedule(S.time + Math.random() * 120, () => {
+      const phoneOk = Math.random() < 0.6;               // 40 % of phones are flat or absent
+      const hasBracelet = Math.random() < 0.5;           // vulnerable people received a bracelet
+      let via = "phone";
+      if (!phoneOk) via = hasBracelet ? "bracelet" : "button";
+      sosFromHouse(h, via, {});
+    });
+  });
+}
+
+// ---------------------------------------------------------------- live link with the jury's phones
+let liveLink = null;
+S.liveCount = 0;
+function liveStatus(pkt, stage, extra = {}){
+  const st = Object.assign({mid:pkt.live.mid, stage}, extra);
+  if (pkt.live.local){ try { $("phoneFrame").contentWindow.postMessage({source:"sos-sim", status:st}, "*"); } catch(e){} }
+  else if (liveLink) liveLink.status(st);
+}
+function handleLive(m, local){
+  if (!m || typeof m !== "object") return;
+  const label = String(m.box || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase();
+  let box = nodes.find(n => !n.post && n.label === label);
+  if (!box || box.dead) box = nearestBox(box || {x:330, y:450});
+  if (!box) return;
+  const type = m.type === "SAFE" ? "safe" : "help";
+  const people = Math.max(0, Math.min(20, parseInt(m.people, 10) || 0));
+  const extra = [String(m.needs || "").slice(0, 60), String(m.note || "").slice(0, 80)].filter(Boolean).join(" · ");
+  S.liveCount++;
+  addLog("live", t("liveIn", {box:box.label}), "#2f6db5");
+  toast(t("liveToast", {box:box.label}));
+  startFromBox(box, type, "phone", {x:box.x + 22, y:box.y - 18}, {people, live:{mid:String(m.mid).slice(0, 12), local:!!local}, jury:true, extra});
+}
+const liveState = {up:0, total:0};
+function setLiveBadge(up, total){
+  liveState.up = up; liveState.total = total;
+  const b = $("liveBadge");
+  b.classList.toggle("on", up > 0); b.classList.toggle("wait", up === 0 && total > 0);
+  $("liveText").textContent = up > 0 ? t("liveOn", {u:up, t:total}) : (total ? t("liveWait") : t("liveOff"));
+}
+function startLive(){
+  if (!window.mqtt || !window.SosLink){ setLiveBadge(0, 0); return; }
+  setLiveBadge(0, 1);
+  try { liveLink = SosLink.listen(m => handleLive(m, false), setLiveBadge); } catch(e){ setLiveBadge(0, 0); }
+}
+// QR overlay
+let qrBox = "B13";
+function phoneUrl(label, local){ return new URL("sos.html?box=" + encodeURIComponent(label) + (local ? "&local=1" : ""), location.href).href; }
+function renderQR(){
+  const boxes = nodes.filter(n => !n.post && !n.dead);
+  if (!boxes.some(n => n.label === qrBox) && boxes.length) qrBox = boxes[0].label;
+  $("qrBoxes").innerHTML = boxes.map(n => `<button data-b="${escapeHtml(n.label)}" class="${n.label === qrBox ? "on" : ""}">${escapeHtml(n.label)}</button>`).join("");
+  $("qrBoxes").querySelectorAll("button").forEach(b => b.onclick = () => { qrBox = b.dataset.b; renderQR(); });
+  const url = phoneUrl(qrBox, false);
+  try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qrImg").innerHTML = q.createSvgTag({cellSize:8, margin:2}); } catch(e){ $("qrImg").textContent = ""; }
+  $("qrUrl").textContent = url;
+  $("qrWarn").textContent = location.protocol === "file:" ? t("qrFile") : "";
+}
+$("btnQR").onclick = () => { $("ovQR").hidden = false; renderQR(); };
+$("qrClose").onclick = () => { $("ovQR").hidden = true; };
+// phone-on-the-PC overlay (backup without internet)
+function loadPhone(){ $("phoneFrame").src = phoneUrl($("phoneBox").value || "B13", true); }
+$("btnPhone").onclick = () => {
+  const boxes = nodes.filter(n => !n.post && !n.dead);
+  const cur = $("phoneBox").value || "B13";
+  $("phoneBox").innerHTML = boxes.map(n => `<option ${n.label === cur ? "selected" : ""}>${escapeHtml(n.label)}</option>`).join("");
+  $("ovPhone").hidden = false; loadPhone();
+};
+$("phoneBox").onchange = loadPhone;
+$("phoneClose").onclick = () => { $("ovPhone").hidden = true; };
+window.addEventListener("message", e => {
+  if (e.source !== $("phoneFrame").contentWindow) return;
+  if (e.data && e.data.source === "sos-phone") handleLive(e.data.msg, true);
+});
+
+// ---------------------------------------------------------------- input
+const canvas = $("stage"), ctx = canvas.getContext("2d");
+let view = {s:1, ox:0, oy:0};
+function resize(){
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+  const s = Math.min(r.width / W, r.height / H);
+  view = {s: s * dpr, ox: (r.width - W * s) / 2 * dpr, oy: (r.height - H * s) / 2 * dpr};
+}
+window.addEventListener("resize", resize);
+function toWorld(ev){
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  return {x: ((ev.clientX - r.left) * dpr - view.ox) / view.s, y: ((ev.clientY - r.top) * dpr - view.oy) / view.s};
+}
+canvas.addEventListener("click", ev => {
+  const p = toWorld(ev);
+  const hitNode = nodes.find(n => dist(n, p) < 16);
+  if (S.mode === "fail"){
+    if (hitNode && !hitNode.post){
+      hitNode.dead = !hitNode.dead;
+      if (hitNode.dead){ hitNode.pending.forEach(e => e.cancelled = true); hitNode.pending.clear(); toast(t("toastFail", {box:hitNode.label})); }
+      else toast(t("toastFix", {box:hitNode.label}));
+    }
+    return;
+  }
+  if (S.mode === "add"){ if (!hitNode){ nodes.splice(nodes.length - 1, 0, mkNode(p.x, p.y)); checkSensors(); } return; }
+  if (S.mode === "del"){ if (hitNode && !hitNode.post) nodes = nodes.filter(n => n !== hitNode); return; }
+  // SOS mode: nearest house within 30 px
+  let best = null, bd = 30;
+  for (const h of houses){ const d = dist(h, p); if (d < bd){ bd = d; best = h; } }
+  if (!best){ toast(t("toastClickHouse")); return; }
+  sosFromHouse(best, S.src, {single:true});
+});
+
+document.querySelectorAll("#tools button").forEach(b => b.onclick = () => { S.mode = b.dataset.m; document.querySelectorAll("#tools button").forEach(x => x.classList.toggle("on", x === b)); });
+function syncSrc(){ document.querySelectorAll("#src button").forEach(x => x.classList.toggle("on", x.dataset.s === S.src)); }
+document.querySelectorAll("#src button").forEach(b => b.onclick = () => { S.src = b.dataset.s; syncSrc(); });
+document.querySelectorAll("#lang button").forEach(b => b.onclick = () => { lang = b.dataset.l; nodes.forEach(n => { if (n.post) n.label = t("post"); }); applyLang(); });
+$("sc1").onclick = scenario1; $("sc2").onclick = scenario2; $("sc3").onclick = scenario3; $("scReset").onclick = resetAll;
+$("btnFull").onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch(e){} };
+function updateLabels(){
+  S.rangeM = +$("range").value; S.hop = +$("hop").value; S.water = +$("water").value; S.speed = +$("speed").value;
+  $("vRange").textContent = t("m", {v:S.rangeM}); $("vHop").textContent = S.hop; $("vWater").textContent = S.water + " %"; $("vSpeed").textContent = "×" + S.speed;
+}
+["range","hop","speed"].forEach(id => $(id).oninput = updateLabels);
+$("water").oninput = () => { updateLabels(); checkSensors(); };
+$("cLinks").onchange = e => S.links = e.target.checked;
+$("cRange").onchange = e => S.circles = e.target.checked;
+
+// ---------------------------------------------------------------- drawing
+function draw(){
+  const c = ctx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,canvas.width,canvas.height);
+  c.setTransform(view.s,0,0,view.s,view.ox,view.oy);
+  c.fillStyle = "#eef2f5"; c.fillRect(0,0,W,H);
+  // flood zone
+  c.lineCap = "round"; c.lineJoin = "round";
+  c.strokeStyle = "rgba(140,192,234,0.45)"; c.lineWidth = floodPx() * 2; strokeCanal(c);
+  // streets
+  c.strokeStyle = "#ffffff"; c.lineWidth = 18; c.lineCap = "butt";
+  STREETS_X.forEach(x => line(c, x, 0, x, H)); STREETS_Y.forEach(y => line(c, 0, y, W, y));
+  c.strokeStyle = "#dfe5ea"; c.lineWidth = 1;
+  STREETS_X.forEach(x => { line(c, x-9, 0, x-9, H); line(c, x+9, 0, x+9, H); });
+  STREETS_Y.forEach(y => { line(c, 0, y-9, W, y-9); line(c, 0, y+9, W, y+9); });
+  // canal
+  c.lineCap = "round"; c.strokeStyle = "#5d9fd6"; c.lineWidth = 12; strokeCanal(c);
+  // houses
+  for (const h of houses){
+    const fl = isFlooded(h);
+    c.fillStyle = fl ? "#cfe4f6" : "#ffffff"; c.strokeStyle = fl ? "#7fb2de" : "#c3ccd5"; c.lineWidth = 1;
+    c.fillRect(h.x - h.w/2, h.y - h.h/2, h.w, h.h); c.strokeRect(h.x - h.w/2, h.y - h.h/2, h.w, h.h);
+  }
+  // couvent
+  c.fillStyle = "#f3e9d8"; c.strokeStyle = "#b9a684"; c.lineWidth = 1.5;
+  c.fillRect(COUVENT.x, COUVENT.y, COUVENT.w, COUVENT.h); c.strokeRect(COUVENT.x, COUVENT.y, COUVENT.w, COUVENT.h);
+  c.fillStyle = "#e8f0e2"; c.fillRect(COUVENT.x + 30, COUVENT.y + 82, 68, 50); c.strokeRect(COUVENT.x + 30, COUVENT.y + 82, 68, 50);
+  c.fillStyle = "#6b5a3e"; c.font = "600 11px Segoe UI, sans-serif"; c.textAlign = "center";
+  c.fillText(t("couvent"), COUVENT.x + COUVENT.w/2, COUVENT.y + COUVENT.h + 15);
+  c.fillStyle = "#3a6ea5"; c.font = "italic 12px Segoe UI, sans-serif"; c.textAlign = "left";
+  c.fillText(t("canal"), 18, 586);
+  // links
+  const R = rangePx(), al = alive();
+  if (S.links){
+    c.setLineDash([4,5]); c.lineWidth = 1;
+    for (let i=0;i<al.length;i++) for (let j=i+1;j<al.length;j++){
+      const d = dist(al[i], al[j]); if (d > R) continue;
+      c.strokeStyle = d < 0.7*R ? "rgba(90,105,120,0.45)" : "rgba(90,105,120,0.2)";
+      line(c, al[i].x, al[i].y, al[j].x, al[j].y);
+    }
+    c.setLineDash([]);
+  }
+  if (S.circles){
+    c.lineWidth = 1; c.strokeStyle = "rgba(47,109,181,0.18)"; c.fillStyle = "rgba(47,109,181,0.03)";
+    for (const n of al){ c.beginPath(); c.arc(n.x, n.y, R, 0, 7); c.fill(); c.stroke(); }
+  }
+  // ripples
+  S.ripples = S.ripples.filter(r => S.time < r.t1 + 0.25);
+  for (const r of S.ripples){
+    const k = Math.min(1, Math.max(0, (S.time - r.t0) / (r.t1 - r.t0)));
+    c.globalAlpha = 0.55 * (1 - k) + 0.05; c.strokeStyle = r.color; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(r.x, r.y, 6 + k * r.r, 0, 7); c.stroke(); c.globalAlpha = 1;
+  }
+  // highlighted paths
+  S.highlights = S.highlights.filter(h => S.time < h.until);
+  for (const h of S.highlights){
+    const a = Math.min(1, (h.until - S.time) / 1.2);
+    c.globalAlpha = a; c.strokeStyle = h.color; c.lineWidth = 5; c.lineCap = "round";
+    c.beginPath(); h.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.stroke(); c.globalAlpha = 1;
+  }
+  // walkers
+  S.walkers = S.walkers.filter(w => S.time < w.t1 + 0.2);
+  for (const w of S.walkers){
+    const k = Math.min(1, (S.time - w.t0) / (w.t1 - w.t0));
+    const total = dist(w.from, w.to), go = Math.max(0, total - w.stopPx) / (total || 1);
+    const x = w.from.x + (w.to.x - w.from.x) * go * k, y = w.from.y + (w.to.y - w.from.y) * go * k;
+    c.fillStyle = "#1f2933"; c.beginPath(); c.arc(x, y, 4.5, 0, 7); c.fill();
+  }
+  // jury phones
+  for (const p of S.packets.values()){
+    if (!p.jury || S.time - p.t0 > 8) continue;
+    c.fillStyle = "#1f2933"; roundRect(c, p.origin.x - 6, p.origin.y - 10, 12, 20, 3); c.fill();
+    c.fillStyle = p.delivered ? "#2e9e4f" : "#d64545"; c.fillRect(p.origin.x - 4, p.origin.y - 7, 8, 13);
+  }
+  // bracelet origins
+  for (const p of S.packets.values()){
+    if (p.via !== "bracelet" || S.time - p.t0 > 6) continue;
+    c.fillStyle = p.braceletOk ? "#2e9e4f" : "#e8912d"; c.strokeStyle = "#1f2933"; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(p.origin.x, p.origin.y, 6, 0, 7); c.fill(); c.stroke();
+  }
+  // nodes
+  S.flashes = S.flashes.filter(f => S.time < f.until);
+  for (const n of nodes){
+    if (n.post){
+      c.fillStyle = "#e3eefb"; c.strokeStyle = "#2f6db5"; c.lineWidth = 2.5;
+      roundRect(c, n.x - 26, n.y - 15, 52, 30, 7); c.fill(); c.stroke();
+      c.fillStyle = "#1f2933"; c.font = "700 12px Segoe UI, sans-serif"; c.textAlign = "center"; c.fillText(n.label, n.x, n.y + 4);
+      continue;
+    }
+    if (n.alarm && !n.dead){
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+      c.fillStyle = `rgba(232,145,45,${0.18 + 0.2*pulse})`; c.beginPath(); c.arc(n.x, n.y, 20, 0, 7); c.fill();
+    }
+    const tx = S.flashes.some(f => f.node === n);
+    c.fillStyle = n.dead ? "#d0d4d8" : (tx ? "#2f6db5" : "#ffffff");
+    c.strokeStyle = n.dead ? "#9aa3ab" : "#1f2933"; c.lineWidth = 2;
+    c.beginPath(); c.arc(n.x, n.y, 12, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = tx && !n.dead ? "#ffffff" : "#1f2933"; c.font = "700 10.5px Segoe UI, sans-serif"; c.textAlign = "center"; c.fillText(n.label, n.x, n.y + 4);
+    if (n.dead){ c.strokeStyle = "#d64545"; c.lineWidth = 3; line(c, n.x-14, n.y-14, n.x+14, n.y+14); line(c, n.x-14, n.y+14, n.x+14, n.y-14); }
+  }
+  drawLegend(c);
+}
+function drawLegend(c){
+  const x = W - 194, y = 16;
+  c.fillStyle = "rgba(255,255,255,0.92)"; c.strokeStyle = "#d6dde4"; c.lineWidth = 1;
+  roundRect(c, x, y, 178, 112, 8); c.fill(); c.stroke();
+  c.font = "12px Segoe UI, sans-serif"; c.textAlign = "left";
+  const items = [
+    ["box", t("legBox")], ["dead", t("legDead")], ["alarm", t("legAlarm")], ["path", t("legPath")], ["flood", t("flood")]
+  ];
+  items.forEach(([k, label], i) => {
+    const yy = y + 18 + i * 20, xx = x + 18;
+    if (k === "box"){ c.fillStyle = "#fff"; c.strokeStyle = "#1f2933"; c.lineWidth = 2; c.beginPath(); c.arc(xx, yy, 7, 0, 7); c.fill(); c.stroke(); }
+    if (k === "dead"){ c.fillStyle = "#d0d4d8"; c.strokeStyle = "#9aa3ab"; c.lineWidth = 2; c.beginPath(); c.arc(xx, yy, 7, 0, 7); c.fill(); c.stroke(); c.strokeStyle = "#d64545"; c.lineWidth = 2; line(c, xx-8, yy-8, xx+8, yy+8); line(c, xx-8, yy+8, xx+8, yy-8); }
+    if (k === "alarm"){ c.fillStyle = "rgba(232,145,45,0.4)"; c.beginPath(); c.arc(xx, yy, 9, 0, 7); c.fill(); c.fillStyle = "#fff"; c.strokeStyle = "#1f2933"; c.lineWidth = 2; c.beginPath(); c.arc(xx, yy, 5, 0, 7); c.fill(); c.stroke(); }
+    if (k === "path"){ c.strokeStyle = "#2f6db5"; c.lineWidth = 4; line(c, xx-9, yy, xx+9, yy); }
+    if (k === "flood"){ c.fillStyle = "rgba(140,192,234,0.7)"; c.fillRect(xx-9, yy-6, 18, 12); }
+    c.fillStyle = "#1f2933"; c.fillText(label, xx + 18, yy + 4);
+  });
+  // scale bar: 500 m
+  const px = 500 / M_PER_PX, sx = W - px - 24, sy = H - 18;
+  c.strokeStyle = "#1f2933"; c.lineWidth = 2; line(c, sx, sy, sx + px, sy); line(c, sx, sy-5, sx, sy+5); line(c, sx+px, sy-5, sx+px, sy+5);
+  c.fillStyle = "#1f2933"; c.textAlign = "center"; c.fillText("500 m", sx + px/2, sy - 7);
+}
+function strokeCanal(c){ c.beginPath(); CANAL.forEach(([x,y], i) => i ? c.lineTo(x,y) : c.moveTo(x,y)); c.stroke(); }
+function line(c, x0, y0, x1, y1){ c.beginPath(); c.moveTo(x0,y0); c.lineTo(x1,y1); c.stroke(); }
+function roundRect(c, x, y, w, h, r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+
+// ---------------------------------------------------------------- loop
+let last = performance.now(), airTimer = 0;
+function frame(now){
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const target = S.time + dt * S.speed;
+  // process events in time order up to target
+  S.events.sort((a, b) => a.time - b.time);
+  while (S.events.length && S.events[0].time <= target){
+    const ev = S.events.shift();
+    S.time = Math.max(S.time, ev.time);
+    if (!ev.cancelled) ev.fn();
+    S.events.sort((a, b) => a.time - b.time);
+  }
+  S.time = target;
+  airTimer += dt; if (airTimer > 0.5){ airTimer = 0; updateAir(); }
+  draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------------------------------------------------------------- boot
+resetNodes(); updateLabels(); applyLang(); resize(); checkSensors(); updateStats();
+// the default water level already floods the lowest boxes: clear the log so the jury starts clean
+S.log = []; renderLog();
+requestAnimationFrame(frame);
+startLive();
+window.__sim = {S, nodes:() => nodes, houses, scenario1, scenario2, scenario3, resetAll, startFromBox, handleLive};
+})();
+</script>
+</body>
+</html>

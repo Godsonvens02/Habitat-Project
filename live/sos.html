@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOS-WiFi (démo en direct)</title>
+<style>
+/* VOICE calm, clear, for people under stress. IDEA an emergency card. PICTURE the two big buttons.
+   COLOUR white, red for help, green for safe, one blue for status. TYPE system font, large. LAYOUT one column. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111418);--ink:light-dark(#14181d,#f2f4f6);--muted:light-dark(#5b6670,#a9b3bc);
+--line:light-dark(#dfe4e8,#2b323a);--red:#d63c3c;--green:#23924a;--blue:#2f6db5;--soft:light-dark(#f3f6f9,#1b2026)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:460px;margin:0 auto;padding:16px 18px 28px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.badge{font-size:14px;color:var(--muted)}
+.badge b{color:var(--ink)}
+.lang{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lang button{border:0;background:none;color:var(--ink);font:600 15px system-ui;padding:8px 12px;min-height:40px}
+.lang button.on{background:var(--blue);color:#fff}
+h1{font-size:30px;line-height:1.1;margin:14px 0 6px}
+p.lead{margin:0 0 18px;color:var(--muted)}
+.big{display:block;width:100%;border:0;border-radius:18px;color:#fff;font:700 28px/1.1 system-ui;padding:30px 18px;margin:0 0 14px;cursor:pointer;text-align:left}
+.big small{display:block;font:500 16px/1.3 system-ui;opacity:.92;margin-top:6px}
+.help{background:var(--red)}.safe{background:var(--green)}
+.big:focus-visible,.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.note{font-size:14px;color:var(--muted);margin-top:8px}
+.card{background:var(--soft);border-radius:16px;padding:16px;margin:12px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:56px;height:56px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 28px system-ui}
+.count{font:700 32px system-ui;min-width:44px;text-align:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:10px 14px;font:500 16px system-ui;min-height:44px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea{width:100%;font:16px system-ui;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);color:var(--ink);resize:none}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:18px;font:700 22px system-ui;cursor:pointer;margin-top:14px;background:var(--red);color:#fff}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line);font-weight:600;font-size:18px}
+.tl{list-style:none;margin:8px 0 0;padding:0}
+.tl li{display:flex;gap:12px;align-items:center;padding:9px 0;color:var(--muted)}
+.tl li i{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-style:normal;font-size:15px;color:#fff}
+.tl li.done{color:var(--ink)}
+.tl li.done i{background:var(--green);border-color:var(--green)}
+.tl li.now i{border-color:var(--blue);animation:p 1s infinite alternate}
+@keyframes p{to{background:var(--blue)}}
+@media (prefers-reduced-motion:reduce){.tl li.now i{animation:none;background:var(--blue)}}
+.ok{font:700 26px/1.15 system-ui;margin:4px 0 8px}
+.tips{margin:6px 0 0;padding-left:20px}
+.tips li{margin:4px 0}
+.demo{margin-top:22px;font-size:13px;color:var(--muted);text-align:center}
+[hidden]{display:none!important}
+</style>
+<script src="lib/mqtt.min.js"></script>
+<script src="link.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="badge"><span data-t="box">Boîtier</span> <b id="boxId">B6</b> · <span data-t="noNet">sans internet</span></div>
+    <div class="lang"><button data-l="fr" class="on">FR</button><button data-l="en">EN</button></div>
+  </div>
+
+  <!-- screen 1: choose -->
+  <section id="s1">
+    <h1 data-t="q">Comment allez-vous&nbsp;?</h1>
+    <p class="lead" data-t="lead">Votre message part par radio jusqu'au poste de secours du Couvent.</p>
+    <button class="big help" id="bHelp"><span data-t="help">J'ai besoin d'aide</span><small data-t="helpS">Les secours voient votre boîtier</small></button>
+    <button class="big safe" id="bSafe"><span data-t="safe">Je vais bien</span><small data-t="safeS">Rassurez vos voisins et les bénévoles</small></button>
+    <p class="note" data-t="foot">Pas de réseau, pas d'appli : cette page vient du boîtier le plus proche.</p>
+  </section>
+
+  <!-- screen 2: details for help -->
+  <section id="s2" hidden>
+    <h1 data-t="q2">Combien de personnes&nbsp;?</h1>
+    <div class="card row">
+      <span data-t="people">Personnes avec vous</span>
+      <div class="step"><button id="minus" aria-label="-">−</button><span class="count" id="n">1</span><button id="plus" aria-label="+">+</button></div>
+    </div>
+    <div class="card">
+      <div data-t="needs">Besoin particulier (facultatif)</div>
+      <div class="chips" id="chips">
+        <button class="chip" data-k="injured" data-t="injured">Blessé</button>
+        <button class="chip" data-k="elderly" data-t="elderly">Personne âgée</button>
+        <button class="chip" data-k="child" data-t="child">Enfant</button>
+        <button class="chip" data-k="medical" data-t="medical">Médicament / soin</button>
+        <button class="chip" data-k="pet" data-t="pet">Animal</button>
+      </div>
+      <div style="margin-top:12px"><textarea id="txt" rows="2" maxlength="80" data-ph="ph"></textarea></div>
+    </div>
+    <button class="btn" id="send" data-t="send">Envoyer l'appel à l'aide</button>
+    <button class="btn ghost" id="back" data-t="back">Retour</button>
+  </section>
+
+  <!-- screen 3: status -->
+  <section id="s3" hidden>
+    <div class="ok" id="okTitle"></div>
+    <div class="card">
+      <ul class="tl" id="tl">
+        <li id="t1"><i>✓</i><span data-t="st1">Reçu par le boîtier</span></li>
+        <li id="t2"><i>✓</i><span data-t="st2">Relayé de boîtier en boîtier</span></li>
+        <li id="t3"><i>✓</i><span data-t="st3">Arrivé au poste de secours</span></li>
+      </ul>
+      <p class="note" id="hopInfo"></p>
+    </div>
+    <div class="card" id="tipsCard">
+      <b data-t="whileW">En attendant</b>
+      <ul class="tips"><li data-t="tip1">Montez à l'étage, loin de l'eau.</li><li data-t="tip2">Coupez l'électricité si l'eau entre.</li><li data-t="tip3">Restez visible depuis une fenêtre.</li></ul>
+    </div>
+    <button class="btn ghost" id="again" data-t="again">Envoyer un autre message</button>
+  </section>
+
+  <p class="demo" id="demo" hidden data-t="demo">Hors ligne : impossible de joindre le simulateur, l'envoi est simulé sur ce téléphone.</p>
+</div>
+<script>
+{
+const T={fr:{box:"Boîtier",noNet:"sans internet",q:"Comment allez-vous ?",lead:"Votre message part par radio jusqu'au poste de secours du Couvent.",
+help:"J'ai besoin d'aide",helpS:"Les secours voient votre boîtier",safe:"Je vais bien",safeS:"Rassurez vos voisins et les bénévoles",
+foot:"Pas de réseau, pas d'appli : cette page vient du boîtier le plus proche.",q2:"Combien de personnes ?",people:"Personnes avec vous",
+needs:"Besoin particulier (facultatif)",injured:"Blessé",elderly:"Personne âgée",child:"Enfant",medical:"Médicament / soin",pet:"Animal",
+ph:"Un mot pour les secours (étage, porte…)",send:"Envoyer l'appel à l'aide",back:"Retour",st1:"Reçu par le boîtier",st2:"Relayé de boîtier en boîtier",
+st3:"Arrivé au poste de secours",whileW:"En attendant",tip1:"Montez à l'étage, loin de l'eau.",tip2:"Coupez l'électricité si l'eau entre.",
+tip3:"Restez visible depuis une fenêtre.",again:"Envoyer un autre message",okHelp:"Appel envoyé. L'aide arrive.",okSafe:"Merci, c'est noté : vous allez bien.",
+sending:"Envoi en cours…",fail:"Pas encore de confirmation. Réessayez, ou appuyez sur le bouton rouge du boîtier.",
+demo:"Hors ligne : impossible de joindre le simulateur, l'envoi est simulé sur ce téléphone.",wait:"Patientez 30 s avant un nouvel envoi.",hops:"Arrivé en {h} sauts ({d} s) au poste de secours.",noSim:"Le poste de secours ne répond pas encore. Vérifiez que le simulateur est ouvert.",sentWait:"Message parti, en route vers le poste…"},
+en:{box:"Box",noNet:"no internet",q:"How are you?",lead:"Your message travels by radio to the rescue post at the Couvent.",
+help:"I need help",helpS:"Rescuers see which box you are near",safe:"I'm safe",safeS:"Reassure your neighbours and volunteers",
+foot:"No network, no app: this page comes from the nearest box.",q2:"How many people?",people:"People with you",
+needs:"Special need (optional)",injured:"Injured",elderly:"Elderly person",child:"Child",medical:"Medicine / care",pet:"Pet",
+ph:"A word for rescuers (floor, door…)",send:"Send the call for help",back:"Back",st1:"Received by the box",st2:"Relayed box to box",
+st3:"Reached the rescue post",whileW:"While you wait",tip1:"Go upstairs, away from the water.",tip2:"Switch off the power if water comes in.",
+tip3:"Stay visible from a window.",again:"Send another message",okHelp:"Call sent. Help is coming.",okSafe:"Thank you, noted: you are safe.",
+sending:"Sending…",fail:"No confirmation yet. Try again, or press the red button on the box.",
+demo:"Offline: the simulator cannot be reached, sending is simulated on this phone.",wait:"Please wait 30 s before sending again.",hops:"Reached the rescue post in {h} hops ({d} s).",noSim:"The rescue post is not answering yet. Check that the simulator is open.",sentWait:"Message sent, on its way to the post…"}};
+let L="fr",n=1,kind="",msgId=null,poll=null,demo=false;const needs=new Set();
+const $=id=>document.getElementById(id);
+const tr=k=>T[L][k]||k;
+function lang(l){L=l;document.documentElement.lang=l;
+  document.querySelectorAll("[data-t]").forEach(e=>e.textContent=tr(e.dataset.t));
+  document.querySelectorAll("[data-ph]").forEach(e=>e.placeholder=tr(e.dataset.ph));
+  document.querySelectorAll(".lang button").forEach(b=>b.classList.toggle("on",b.dataset.l===l));
+  if(!$("s3").hidden)$("okTitle").textContent=tr(kind==="SAFE"?"okSafe":"okHelp");}
+function show(id){["s1","s2","s3"].forEach(s=>$(s).hidden=s!==id);window.scrollTo(0,0);}
+function stage(k){["t1","t2","t3"].forEach((id,i)=>{const li=$(id);li.classList.toggle("done",i<k);li.classList.toggle("now",i===k);});}
+const P=new URLSearchParams(location.search);
+const BOX=(P.get("box")||"B6").replace(/[^A-Za-z0-9]/g,"").slice(0,4)||"B6";
+const LOCAL=P.has("local")&&window.parent!==window;
+let link=null,lastSend=0,done3=false;
+function onStatus(s){
+  if(!s||s.mid!==msgId)return;
+  if(s.stage===-1){$("okTitle").textContent=tr("fail");return;}
+  stage(s.stage);
+  if(s.stage>=3&&!done3){done3=true;$("okTitle").textContent=tr(kind==="SAFE"?"okSafe":"okHelp");
+    $("hopInfo").textContent=tr("hops").replace("{h}",s.hops).replace("{d}",s.delay);}
+}
+async function send(type){
+  kind=type;done3=false;show("s3");$("hopInfo").textContent="";$("tipsCard").hidden=type!=="HELP";
+  if(lastSend&&Date.now()-lastSend<30000){$("okTitle").textContent=tr("wait");stage(0);return;}
+  const msg={mid:Math.random().toString(36).slice(2,10),box:BOX,type,people:type==="HELP"?n:0,
+    needs:[...needs].join(","),note:$("txt").value.slice(0,80),ts:Date.now()};
+  msgId=msg.mid;$("okTitle").textContent=tr("sending");stage(0);
+  if(LOCAL){window.parent.postMessage({source:"sos-phone",msg},"*");lastSend=Date.now();stage(1);$("okTitle").textContent=tr("sentWait");return;}
+  try{
+    if(!link)link=await SosLink.connectPhone(onStatus);
+    await link.send(msg);lastSend=Date.now();stage(1);$("okTitle").textContent=tr("sentWait");
+    const mine=msg.mid;
+    setTimeout(()=>{if(msgId===mine&&!$("t2").classList.contains("done"))$("okTitle").textContent=tr("noSim");},12000);
+  }catch(e){
+    demo=true;$("demo").hidden=false;stage(1);$("okTitle").textContent=tr(type==="SAFE"?"okSafe":"okHelp");
+    setTimeout(()=>stage(2),1400);setTimeout(()=>stage(3),3200);
+  }
+}
+window.addEventListener("message",e=>{if(e.data&&e.data.source==="sos-sim")onStatus(e.data.status);});
+$("bHelp").onclick=()=>{n=1;$("n").textContent=n;needs.clear();document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));$("txt").value="";show("s2");};
+$("bSafe").onclick=()=>send("SAFE");
+$("minus").onclick=()=>{n=Math.max(1,n-1);$("n").textContent=n;};
+$("plus").onclick=()=>{n=Math.min(20,n+1);$("n").textContent=n;};
+document.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{const k=c.dataset.k;needs.has(k)?needs.delete(k):needs.add(k);c.classList.toggle("on");});
+$("send").onclick=()=>send("HELP");
+$("back").onclick=()=>show("s1");
+$("again").onclick=()=>{clearInterval(poll);show("s1");};
+document.querySelectorAll(".lang button").forEach(b=>b.onclick=()=>lang(b.dataset.l));
+$("boxId").textContent=BOX;
+lang((navigator.language||"fr").startsWith("fr")?"fr":"en");
+}
+</script>
+</body>
+</html>
